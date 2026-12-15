@@ -127,19 +127,7 @@ export class Marble {
     showName: boolean = true
   ) {
     this.theme = theme;
-    const viewPortHw = viewPort.w / viewPort.zoom / 2;
-    const viewPortHh = viewPort.h / viewPort.zoom / 2;
-    const viewPortLeft = viewPort.x - viewPortHw;
-    const viewPortRight = viewPort.x + viewPortHw;
-    const viewPortTop = viewPort.y - viewPortHh;
-    const viewPortBottom = viewPort.y + viewPortHh;
-    const halfSize = this.size / 2;
-    const isOutsideView =
-      this.x + halfSize < viewPortLeft ||
-      this.x - halfSize > viewPortRight ||
-      this.y + halfSize < viewPortTop ||
-      this.y - halfSize > viewPortBottom;
-    if (!isMinimap && isOutsideView) {
+    if (!isMinimap && !this._isInside(viewPort)) {
       return;
     }
     const transform = ctx.getTransform();
@@ -148,6 +136,31 @@ export class Marble {
     } else {
       this._renderNormal(ctx, zoom, outline, skin, showName);
     }
+    ctx.setTransform(transform);
+  }
+
+  /** 화면 안에 걸쳐 있는지. 밖이면 그리지 않는다 */
+  private _isInside(viewPort: { x: number; y: number; w: number; h: number; zoom: number }) {
+    const viewPortHw = viewPort.w / viewPort.zoom / 2;
+    const viewPortHh = viewPort.h / viewPort.zoom / 2;
+    const halfSize = this.size / 2;
+    return !(
+      this.x + halfSize < viewPort.x - viewPortHw ||
+      this.x - halfSize > viewPort.x + viewPortHw ||
+      this.y + halfSize < viewPort.y - viewPortHh ||
+      this.y - halfSize > viewPort.y + viewPortHh
+    );
+  }
+
+  /** 이름표만 따로 그린다. 구슬을 모두 그린 뒤 한 번 더 도는 용도 (이름표가 서로 가리지 않게) */
+  public renderName(
+    ctx: CanvasRenderingContext2D,
+    zoom: number,
+    viewPort: { x: number; y: number; w: number; h: number; zoom: number }
+  ) {
+    if (!this._isInside(viewPort)) return;
+    const transform = ctx.getTransform();
+    this._drawName(ctx, zoom);
     ctx.setTransform(transform);
   }
 
@@ -202,15 +215,15 @@ export class Marble {
     transformGuard(ctx, () => {
       // 구슬이 줄지어 있을 때 이름표가 겹치므로 홀수·짝수 구슬의 위아래를 번갈아 둔다
       const below = this.id % 2 === 0;
-      ctx.font = `600 9.5pt 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif`;
+      ctx.font = `600 8.5pt 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif`;
       ctx.shadowBlur = 0;
       ctx.translate(this.x, this.y + (below ? 0.26 : -0.26));
       ctx.scale(1 / zoom, 1 / zoom);
       const paddingX = 4;
       const width = ctx.measureText(this.name).width;
-      const height = 15;
+      const height = 14;
       const top = below ? 0 : -height;
-      ctx.fillStyle = 'rgba(7, 11, 20, 0.74)';
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.86)';
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') {
         ctx.roundRect(-paddingX, top, width + paddingX * 2, height, 4);

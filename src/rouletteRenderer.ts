@@ -325,9 +325,6 @@ export class RouletteRenderer {
     const lastIndex = winnerRange.end - winners.length;
 
     const viewPort = { x: camera.x, y: camera.y, w: size.x, h: size.y, zoom: camera.zoom * initialZoom };
-    // 참가자가 많으면 이름표가 서로 겹쳐 읽을 수 없다. 10명까지는 모두, 그보다 많으면 선두와 당첨권만 적는다
-    // (나머지 이름은 오른쪽 순위표에 같은 색으로 나온다)
-    const crowded = marbles.length > 10;
     marbles.forEach((marble, i) => {
       const inWinnerBand = i >= firstIndex && i <= lastIndex;
       marble.render(
@@ -338,9 +335,16 @@ export class RouletteRenderer {
         this.getMarbleImage(marble.name),
         viewPort,
         this._theme,
-        !crowded || i === 0 || inWinnerBand
+        false
       );
     });
+
+    // 이름표는 구슬을 모두 그린 뒤 한 번 더 돈다. 뒤에서 그린 이름표가 위에 남으므로
+    // 꼴찌부터 그려 선두·당첨권 이름이 가장 위에 오게 한다 (겹쳐도 앞선 구슬 이름이 읽힌다)
+    const zoom = camera.zoom * initialZoom;
+    for (let i = marbles.length - 1; i >= 0; i--) {
+      marbles[i].renderName(this.ctx, zoom, viewPort);
+    }
   }
 
   private renderResult(params: RenderParameters) {
