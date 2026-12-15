@@ -193,25 +193,28 @@ export class Marble {
 
   private _drawName(ctx: CanvasRenderingContext2D, zoom: number) {
     transformGuard(ctx, () => {
-      ctx.font = `600 11pt 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif`;
+      // 구슬이 줄지어 있을 때 이름표가 겹치므로 홀수·짝수 구슬의 위아래를 번갈아 둔다
+      const below = this.id % 2 === 0;
+      ctx.font = `600 9.5pt 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif`;
       ctx.shadowBlur = 0;
-      ctx.translate(this.x, this.y + 0.25);
+      ctx.translate(this.x, this.y + (below ? 0.26 : -0.26));
       ctx.scale(1 / zoom, 1 / zoom);
-      const paddingX = 5;
+      const paddingX = 4;
       const width = ctx.measureText(this.name).width;
-      const height = 17;
-      ctx.fillStyle = 'rgba(7, 11, 20, 0.72)';
+      const height = 15;
+      const top = below ? 0 : -height;
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.74)';
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(-paddingX, -3, width + paddingX * 2, height, 5);
+        ctx.roundRect(-paddingX, top, width + paddingX * 2, height, 4);
         ctx.fill();
       } else {
-        ctx.fillRect(-paddingX, -3, width + paddingX * 2, height);
+        ctx.fillRect(-paddingX, top, width + paddingX * 2, height);
       }
       ctx.fillStyle = '#f4f7fc';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(this.name, 0, 0);
+      ctx.fillText(this.name, 0, below ? 2 : top + 2);
     });
   }
 

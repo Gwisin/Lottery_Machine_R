@@ -69,6 +69,11 @@ export function mountApp(roulette: Roulette) {
     last: qs<HTMLButtonElement>('#btnLast'),
     multi: qs<HTMLButtonElement>('#btnMulti'),
   };
+  const qualityButtons: Record<string, HTMLButtonElement> = {
+    default: qs<HTMLButtonElement>('#btnQualityDefault'),
+    high: qs<HTMLButtonElement>('#btnQualityHigh'),
+    ultra: qs<HTMLButtonElement>('#btnQualityUltra'),
+  };
   const rangeRow = qs<HTMLElement>('#rangeRow');
   const rangeStartEl = qs<HTMLInputElement>('#in_rangeStart');
   const rangeEndEl = qs<HTMLInputElement>('#in_rangeEnd');
@@ -175,6 +180,23 @@ export function mountApp(roulette: Roulette) {
     });
     rangeRow.hidden = mode !== 'multi';
   }
+
+  /** 화질(캔버스 해상도) 선택을 화면에 반영한다 */
+  function syncQuality() {
+    const current = roulette.getResolution();
+    Object.entries(qualityButtons).forEach(([key, button]) => {
+      const active = key === current;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  Object.entries(qualityButtons).forEach(([key, button]) => {
+    button.addEventListener('click', () => {
+      roulette.setResolution(key as 'default' | 'high' | 'ultra');
+      syncQuality();
+    });
+  });
 
   function scheduleSync() {
     window.clearTimeout(debounceTimer);
@@ -423,6 +445,7 @@ export function mountApp(roulette: Roulette) {
 
   whenReady(() => {
     populateMaps();
+    syncQuality();
     syncParticipants();
     showSetup();
     updateSampleNote();

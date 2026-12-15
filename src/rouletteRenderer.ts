@@ -31,8 +31,8 @@ export type RenderParameters = {
 
 /** 기본 해상도에서 표시 캔버스 폭 상한 */
 const MAX_DISPLAY_WIDTH = 1920;
-/** High 해상도에서 캔버스 긴 변 상한 (물리 픽셀) */
-const HIGH_MAX_LONG_SIDE = 1920;
+/** High 해상도에서 캔버스 총 픽셀 상한 (약 2880×1800). 이 안에서는 화면 픽셀에 정확히 맞춘다 */
+const HIGH_MAX_PIXELS = 5_200_000;
 
 /**
  * - default: 화면 절반 크기 씬 캔버스에 그린 뒤 표시 캔버스(폭 최대 1920)로 늘려 복사
@@ -129,6 +129,8 @@ export class RouletteRenderer {
     this._displayCtx = this._canvas.getContext('2d', {
       alpha: false,
     }) as CanvasRenderingContext2D;
+    this._displayCtx.imageSmoothingEnabled = true;
+    this._displayCtx.imageSmoothingQuality = 'high';
 
     this._sceneCanvas = document.createElement('canvas');
     this._sceneCanvas.width = canvasWidth;
@@ -173,7 +175,8 @@ export class RouletteRenderer {
     const dpr = window.devicePixelRatio || 1;
     let scale = (rect.width * dpr) / width;
     if (this._resolution === 'high') {
-      scale = Math.min(scale, HIGH_MAX_LONG_SIDE / Math.max(width, height));
+      // 총 픽셀로 상한을 둔다. 긴 변 기준보다 큰 화면에서도 흐려지지 않는다
+      scale = Math.min(scale, Math.sqrt(HIGH_MAX_PIXELS / (width * height)));
     }
     // 작은 창에서도 기본 해상도보다 흐려지지는 않게
     scale = Math.max(1, scale);

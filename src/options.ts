@@ -16,7 +16,8 @@ function loadResolution(): RenderResolution {
   } catch {
     // 저장소를 못 쓰는 환경(사생활 보호 모드 등)은 기본값
   }
-  return 'default';
+  // 처음 방문에는 선명 모드(화면 픽셀에 맞춤)를 쓴다. 기본 모드는 씬을 2배로 늘려 그려서 흐릿하다
+  return 'high';
 }
 
 export function saveResolution(value: RenderResolution) {
