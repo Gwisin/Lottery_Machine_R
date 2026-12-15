@@ -325,15 +325,20 @@ export class RouletteRenderer {
     const lastIndex = winnerRange.end - winners.length;
 
     const viewPort = { x: camera.x, y: camera.y, w: size.x, h: size.y, zoom: camera.zoom * initialZoom };
+    // 참가자가 많으면 이름표가 서로 겹쳐 읽을 수 없다. 10명까지는 모두, 그보다 많으면 선두와 당첨권만 적는다
+    // (나머지 이름은 오른쪽 순위표에 같은 색으로 나온다)
+    const crowded = marbles.length > 10;
     marbles.forEach((marble, i) => {
+      const inWinnerBand = i >= firstIndex && i <= lastIndex;
       marble.render(
         this.ctx,
         camera.zoom * initialZoom,
-        i >= firstIndex && i <= lastIndex,
+        inWinnerBand,
         false,
         this.getMarbleImage(marble.name),
         viewPort,
-        this._theme
+        this._theme,
+        !crowded || i === 0 || inWinnerBand
       );
     });
   }

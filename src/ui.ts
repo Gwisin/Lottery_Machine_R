@@ -1,12 +1,17 @@
+import { DEFAULT_PARTICIPANTS } from './data/participants';
 import { localeChangeEvent, translate } from './localization';
 import type { Roulette } from './roulette';
 import { parseName } from './utils/utils';
 
-const NAMES_KEY = 'lm.names.v1';
+const NAMES_KEY = 'lm.names.v2';
+const LEGACY_NAMES_KEY = 'lm.names.v1';
 const MODE_KEY = 'lm.winnerMode.v1';
 const RANGE_KEY = 'lm.winnerRange.v1';
 
-const SAMPLE_NAMES = ['김민지', '이준호', '박서연', '최우진', '정하늘', '한지민', '오세훈', '윤서아'];
+/** 예전 판에서 기본으로 깔리던 예시 이름. 저장소에 남아 있으면 새 기본 목록으로 바꾼다 */
+const LEGACY_SAMPLE = ['김민지', '이준호', '박서연', '최우진', '정하늘', '한지민', '오세훈', '윤서아'];
+/** 이름표(칩)를 이만큼만 보여주고 나머지는 개수로 접는다 */
+const CHIP_LIMIT = 12;
 
 type WinnerMode = 'first' | 'last' | 'multi';
 
@@ -106,11 +111,17 @@ export function mountApp(roulette: Roulette) {
   let busy = false;
   let debounceTimer = 0;
 
-  const savedNames = readStorage(NAMES_KEY);
-  namesEl.value = savedNames ?? SAMPLE_NAMES.join('\n');
-  const updateSampleNote = () => {
-    ctaNoteEl.textContent = savedNames === null && currentEntries().length > 0 ? translate('sampleNote') : '';
-  };
+  /** 저장된 목록 → 없으면 기본 참가자. 예전 예시 이름이 남아 있으면 기본 목록으로 갈아탄다 */
+  function initialNames(): string {
+    const saved = readStorage(NAMES_KEY);
+    if (saved !== null) return saved;
+    const legacy = readStorage(LEGACY_NAMES_KEY);
+    if (legacy && parseEntries(legacy).join('|') !== LEGACY_SAMPLE.join('|')) return legacy;
+    return DEFAULT_PARTICIPANTS.join('\n');
+  }
+
+  namesEl.value = initialNames();
+  writeStorage(NAMES_KEY, namesEl.value);
 
   const formatCount = (count: number) =>
     count === 1 ? translate('One participant') : translate('{count} participants', { count });
@@ -133,7 +144,7 @@ export function mountApp(roulette: Roulette) {
 
     const grouped = groupEntries(entries);
     chipListEl.textContent = '';
-    grouped.slice(0, 40).forEach(({ name, count }) => {
+    grouped.slice(0, CHIP_LIMIT).forEach(({ name, count }) => {
       const chip = document.createElement('span');
       chip.className = 'chip';
       const label = document.createElement('b');
@@ -146,10 +157,10 @@ export function mountApp(roulette: Roulette) {
       }
       chipListEl.append(chip);
     });
-    if (grouped.length > 40) {
+    if (grouped.length > CHIP_LIMIT) {
       const more = document.createElement('span');
       more.className = 'chip';
-      more.textContent = `+${grouped.length - 40}`;
+      more.textContent = `+${grouped.length - CHIP_LIMIT}`;
       chipListEl.append(more);
     }
   }
@@ -333,7 +344,7 @@ export function mountApp(roulette: Roulette) {
   });
 
   exampleBtn.addEventListener('click', () => {
-    namesEl.value = SAMPLE_NAMES.join('\n');
+    namesEl.value = DEFAULT_PARTICIPANTS.join('\n');
     writeStorage(NAMES_KEY, namesEl.value);
     ctaNoteEl.textContent = '';
     syncParticipants();
@@ -390,7 +401,6 @@ export function mountApp(roulette: Roulette) {
 
   document.addEventListener(localeChangeEvent, () => {
     countEl.textContent = formatCount(roulette.getCount());
-    if (!setupEl.hidden) updateSampleNote();
     if (!resultEl.hidden) {
       const winners = [...winnerListEl.querySelectorAll('.winner-name, .winner-row b')].map(
         (el) => el.textContent ?? ''
@@ -448,6 +458,5 @@ export function mountApp(roulette: Roulette) {
     syncQuality();
     syncParticipants();
     showSetup();
-    updateSampleNote();
   });
 }

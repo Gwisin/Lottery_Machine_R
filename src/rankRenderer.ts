@@ -94,12 +94,17 @@ export class RankRenderer implements UIObject {
       ctx.fillRect(width - 150, bandY, 3, bandH);
     }
 
+    // 좁은 화면에서 이름이 28개까지 늘어서면 순위표가 화면을 덮는다. 상위 몇 명만 보여주고 나머지는 개수로 접는다
+    const maxRows = width < 700 ? 9 : 40;
+    const total = winners.length + marbles.length;
+
     ctx.font = 'bold 11pt sans-serif';
     if (theme.rankStroke) {
       ctx.lineWidth = 2;
       ctx.strokeStyle = theme.rankStroke;
     }
     winners.forEach((marble: { hue: number; name: string }, rank: number) => {
+      if (rank >= maxRows) return;
       const y = rank * this.fontHeight;
       if (y >= startY && y <= startY + height) {
         ctx.fillStyle = `hsl(${marble.hue} 100% ${theme.marbleLightness}`;
@@ -109,6 +114,7 @@ export class RankRenderer implements UIObject {
     });
     ctx.font = '10pt sans-serif';
     marbles.forEach((marble: { hue: number; name: string }, rank: number) => {
+      if (rank + winners.length >= maxRows) return;
       const y = (rank + winners.length) * this.fontHeight;
       if (y >= startY && y <= startY + height) {
         ctx.fillStyle = `hsl(${marble.hue} 100% ${theme.marbleLightness}`;
@@ -116,6 +122,11 @@ export class RankRenderer implements UIObject {
         ctx.fillText(`${marble.name} #${rank + 1 + winners.length}`, startX, 20 + y);
       }
     });
+    if (total > maxRows) {
+      ctx.font = '10pt sans-serif';
+      ctx.fillStyle = '#94a2b9';
+      ctx.fillText(`+${total - maxRows}`, startX, 20 + maxRows * this.fontHeight);
+    }
     ctx.restore();
   }
 
