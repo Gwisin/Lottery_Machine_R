@@ -15,6 +15,8 @@ const MINIMAP_MIN_X = 0;
 const MINIMAP_UNITS = 26;
 /** 미니맵은 좌측에 세로로 긴 스트립이다. 다른 HUD가 피해가려면 이 값이 필요하다 */
 export const MINIMAP_INSET = 10;
+/** 상단 HUD(레이스 표시) 아래에서 시작한다 */
+export const MINIMAP_TOP = 62;
 export const MINIMAP_WIDTH = MINIMAP_UNITS * MINIMAP_SCALE;
 
 export class Minimap implements UIObject {
@@ -32,7 +34,7 @@ export class Minimap implements UIObject {
   constructor() {
     this.boundingBox = {
       x: MINIMAP_INSET,
-      y: MINIMAP_INSET,
+      y: MINIMAP_TOP,
       w: MINIMAP_WIDTH,
       h: 0,
     };
@@ -111,7 +113,7 @@ export class Minimap implements UIObject {
     const units = this.range.maxX - this.range.minX;
     // 맵이 길어도 화면 세로 안에, 넓어도 원래 미니맵 폭 안에 전부 들어가도록 배율을 줄인다
     // (다른 HUD 가 MINIMAP_WIDTH 를 기준으로 자리를 잡으므로 폭은 넘지 않게 한다)
-    const maxHeight = Math.max(0, height - MINIMAP_INSET * 2);
+    const maxHeight = Math.max(0, height - MINIMAP_TOP - MINIMAP_INSET);
     this.scale = Math.min(MINIMAP_SCALE, maxHeight / stage.goalY, MINIMAP_WIDTH / units);
     this.boundingBox.w = units * this.scale;
     this.boundingBox.h = stage.goalY * this.scale;
@@ -121,7 +123,7 @@ export class Minimap implements UIObject {
     this.ctx = ctx;
     ctx.save();
     ctx.fillStyle = params.theme.minimapBackground;
-    ctx.translate(MINIMAP_INSET, MINIMAP_INSET);
+    ctx.translate(MINIMAP_INSET, MINIMAP_TOP);
     ctx.scale(this.scale, this.scale);
     ctx.translate(-this.range.minX, 0);
     ctx.fillRect(this.range.minX, 0, units, stage.goalY);
@@ -133,7 +135,8 @@ export class Minimap implements UIObject {
 
     ctx.restore();
     ctx.save();
-    ctx.strokeStyle = 'green';
+    ctx.strokeStyle = params.theme.minimapViewport;
+    ctx.globalAlpha = 0.22;
     ctx.lineWidth = 1;
     ctx.strokeRect(this.boundingBox.x, this.boundingBox.y, this.boundingBox.w, this.boundingBox.h);
     ctx.restore();

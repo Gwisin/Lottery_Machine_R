@@ -25,6 +25,40 @@ export const DefaultBloomColor = {
 };
 
 export const Themes: Record<string, ColorTheme> = {
+  machine: {
+    background: '#070b14',
+    marbleLightness: 60,
+    marbleWinningBorder: '#ffffff',
+    skillColor: '#ff6b5a',
+    coolTimeIndicator: '#94a2b9',
+    entity: {
+      box: {
+        fill: '#1b2942',
+        outline: '#4d6690',
+        bloom: '#2b4470',
+        bloomRadius: 8,
+      },
+      circle: {
+        fill: '#ffc24b',
+        outline: '#ffd88a',
+        bloom: '#ff9f1c',
+        bloomRadius: 12,
+      },
+      polyline: {
+        fill: '#dfe8f7',
+        outline: '#dfe8f7',
+        bloom: '#6f8fc4',
+        bloomRadius: 8,
+      },
+    },
+    rankStroke: '#070b14',
+    minimapBackground: 'rgba(12, 18, 32, 0.55)',
+    minimapViewport: '#ffc24b',
+
+    winnerBackground: 'rgba(7, 11, 20, 0.82)',
+    winnerOutline: '#070b14',
+    winnerText: '#ffc24b',
+  },
   light: {
     background: '#eee',
     marbleLightness: 50,

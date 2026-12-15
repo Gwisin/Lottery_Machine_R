@@ -1,7 +1,19 @@
 {
-  "name": "roulette",
+  "name": "lottery-machine",
   "version": "1.0.0",
+  "private": true,
   "license": "MIT",
+  "description": "구슬 경주로 당첨자를 뽑는 추첨기. lazygyu/roulette(MIT)를 바탕으로 새로 디자인한 사본.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Gwisin/Lottery_Machine_R.git"
+  },
+  "scripts": {
+    "dev": "parcel index.html --port 1235",
+    "build": "parcel build index.html --public-url /Lottery_Machine_R/",
+    "lint": "biome check --write src/",
+    "simulate": "tsx scripts/simulate.ts"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.4.4",
     "@parcel/packager-raw-url": "^2.16.4",
@@ -10,13 +22,6 @@
     "parcel": "^2.16.4",
     "tsx": "^4.23.13",
     "typescript": "^5.6.3"
-  },
-  "scripts": {
-    "lint": "biome check --fix src/",
-    "dev": "parcel index.html --port 1235",
-    "build": "parcel build index.html --public-url /roulette/ && node scripts/build-sw.js",
-    "simulate": "tsx scripts/simulate.ts",
-    "mock-ads": "node scripts/mock-ads.mjs"
   },
   "dependencies": {
     "box2d-wasm": "^7.0.0"

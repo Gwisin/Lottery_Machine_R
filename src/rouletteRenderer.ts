@@ -1,12 +1,5 @@
-import {
-  type AdOverlayMode,
-  type AdOverlayState,
-  type AdRect,
-  closeButtonSize,
-  drawAdOverlay,
-  drawCloseCircle,
-} from './adRenderer';
 import type { Camera } from './camera';
+import { closeButtonSize, drawCloseCircle, type PopupRect } from './canvasPopup';
 import { canvasHeight, canvasWidth, initialZoom, Themes, winnerAreaHeight } from './data/constants';
 import type { StageDef } from './data/maps';
 import type { GameObject } from './gameObject';
@@ -16,7 +9,6 @@ import type { Marble } from './marble';
 import { MINIMAP_INSET, MINIMAP_WIDTH } from './minimap';
 import type { WinnerRange } from './options';
 import type { ParticleManager } from './particleManager';
-import type { RoundAd } from './types/Ad.type';
 import type { ColorTheme } from './types/ColorTheme';
 import type { MapEntityState } from './types/MapEntity.type';
 import type { VectorLike } from './types/VectorLike';
@@ -57,8 +49,6 @@ const RESULT_COLUMN_MAX_WIDTH = 280;
 const PROGRESS_MAX_WIDTH_RATIO = 0.3;
 const PROGRESS_ACCENT = 'rgba(255, 215, 0, 0.8)';
 
-export type AdHit = { type: 'close' } | { type: 'link'; url: string };
-
 /** canvas.width 는 정수로 잘리므로 잘린 값끼리 비교한다 */
 function setCanvasSize(canvas: HTMLCanvasElement, width: number, height: number) {
   const w = Math.floor(width);
@@ -67,7 +57,7 @@ function setCanvasSize(canvas: HTMLCanvasElement, width: number, height: number)
   if (canvas.height !== h) canvas.height = h;
 }
 
-function inRect(rect: AdRect | undefined, x: number, y: number): boolean {
+function inRect(rect: PopupRect | undefined, x: number, y: number): boolean {
   return !!rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
 }
 
@@ -85,15 +75,9 @@ export class RouletteRenderer {
   private _viewHeight = canvasHeight;
   /** high/ultra 에서 논리 1 = 물리 픽셀 몇 개. default 에서는 씬 캔버스에 1:1 로 그리므로 1 */
   protected _pixelScale = 1;
-  /** 광고 오버레이 shadowBlur 배율. default 에서 보이던 번짐 크기에 맞춘다 */
-  private _adBlurScale = 1;
-
   protected _images: { [key: string]: HTMLImageElement } = {};
-  protected _theme: ColorTheme = Themes.dark;
-  private _ad: RoundAd | null = null;
-  private _adImageCache: Map<string, HTMLImageElement> = new Map();
-  private _adOverlay: AdOverlayState | null = null;
-  private _resultCloseRect: AdRect | null = null;
+  protected _theme: ColorTheme = Themes.machine;
+  private _resultCloseRect: PopupRect | null = null;
   private _resultPopupClosed = false;
   private _lastResult: Marble[] | null = null;
   protected _keywordService: KeywordService;
@@ -182,7 +166,6 @@ export class RouletteRenderer {
       setCanvasSize(this._sceneCanvas, width, height);
       setCanvasSize(this._canvas, defaultDisplayWidth, (defaultDisplayWidth / rect.width) * rect.height);
       this._pixelScale = 1;
-      this._adBlurScale = 1;
       this.ctx = this._sceneCtx;
       return;
     }
@@ -199,8 +182,6 @@ export class RouletteRenderer {
     const physH = Math.max(1, Math.round(height * scale));
     setCanvasSize(this._canvas, physW, physH);
     this._pixelScale = physW / width;
-    // default 에서 오버레이 번짐은 표시 캔버스 픽셀 단위였다. 같은 화면 크기로 보이도록 환산
-    this._adBlurScale = physW / defaultDisplayWidth;
 
     // 씬 캔버스는 쓰지 않으므로 메모리만 돌려준다
     setCanvasSize(this._sceneCanvas, 1, 1);
@@ -255,118 +236,6 @@ export class RouletteRenderer {
   public debugDraw: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   protected onAfterScene(): void {}
 
-  setAd(ad: RoundAd | null): void {
-    this._ad = ad;
-    if (!ad) return;
-    this.preloadAdImages([...Object.values(ad.creatives), ad.qrImage]);
-  }
-
-  /** 소재를 미리 받아둔다. 여기서 만든 엘리먼트를 나중에 그대로 그리므로 캐시 헤더와 무관하게 즉시 뜬다 */
-  preloadAdImages(srcs: (string | undefined)[]): void {
-    for (const src of srcs) {
-      if (src) this.cacheAdImage(src);
-    }
-  }
-
-  private adImage(src?: string): HTMLImageElement | undefined {
-    return src ? this._adImageCache.get(src) : undefined;
-  }
-
-  private cacheAdImage(src: string): HTMLImageElement {
-    const cached = this._adImageCache.get(src);
-    if (cached) return cached;
-    const el = new Image();
-    el.crossOrigin = 'anonymous';
-    el.src = src;
-    this._adImageCache.set(src, el);
-    return el;
-  }
-
-  showAdOverlay(mode: AdOverlayMode): void {
-    if (!this._ad || !this._ad.slots?.includes(mode)) return;
-    this._adOverlay = { mode, ad: this._ad, since: performance.now(), endingSince: undefined };
-  }
-
-  getAdHitAt(x: number, y: number): AdHit | null {
-    const overlay = this._adOverlay;
-    if (!overlay || overlay.endingSince !== undefined) return null;
-
-    if (inRect(overlay.closeRect, x, y)) return { type: 'close' };
-
-    const link = overlay.ad.linkUrl;
-    if (link && inRect(overlay.clickRect, x, y)) return { type: 'link', url: link };
-
-    return null;
-  }
-
-  hideAdOverlay(): void {
-    if (this._adOverlay && this._adOverlay.endingSince === undefined) {
-      this._adOverlay.endingSince = performance.now();
-    }
-  }
-
-  private renderAdOverlay(renderParameters: RenderParameters): void {
-    const overlay = this._adOverlay;
-    if (!overlay) return;
-
-    if (overlay.mode === 'result' && !renderParameters.result) {
-      this.hideAdOverlay();
-    }
-
-    try {
-      this._displayCtx.save();
-      if (this._isDirect) {
-        // 프레임 시작 때 건 논리 → 물리 배율이 이미 걸려 있다
-        this._displayCtx.setTransform(this._pixelScale, 0, 0, this._pixelScale, 0, 0);
-      } else {
-        const scale = this._canvas.width / this.width;
-        this._displayCtx.setTransform(scale, 0, 0, scale, 0, 0);
-      }
-      const alive = drawAdOverlay(
-        this._displayCtx,
-        this.width,
-        this.height,
-        overlay,
-        {
-          preroll: this.adImage(overlay.ad.creatives.preroll),
-          result: this.adImage(overlay.ad.creatives.result),
-          qr: this.adImage(overlay.ad.qrImage),
-        },
-        this._adBlurScale
-      );
-      this._displayCtx.restore();
-      if (!alive) this._adOverlay = null;
-    } catch (e) {
-      this._displayCtx.restore();
-      console.error('[ads] 오버레이 렌더링 실패, 이번 노출은 건너뜁니다', e);
-      this._adOverlay = null;
-    }
-  }
-
-  private renderAdBoards(stage: StageDef): void {
-    const ad = this._ad;
-    if (!ad || !ad.slots?.includes('goal') || !stage.adBoards?.length) return;
-
-    const img = this.adImage(ad.creatives.goal);
-    if (!img?.complete || img.naturalWidth === 0) return;
-
-    try {
-      this.ctx.save();
-      for (const board of stage.adBoards) {
-        const w = board.w ?? 4;
-        const h = board.h ?? 1;
-        const x = board.x - w / 2;
-        const y = board.y - h / 2;
-        this.ctx.drawImage(img, x, y, w, h);
-      }
-    } catch (e) {
-      console.error('[ads] 광고판 렌더링 실패, 이번 게재는 건너뜁니다', e);
-      this._ad = null;
-    } finally {
-      this.ctx.restore();
-    }
-  }
-
   render(renderParameters: RenderParameters, uiObjects: UIObject[]) {
     this._theme = renderParameters.theme;
     // 이후 모든 그리기는 논리 좌표 기준 (default 에서는 배율 1)
@@ -381,7 +250,6 @@ export class RouletteRenderer {
     this.ctx.font = '0.4pt sans-serif';
     this.ctx.lineWidth = 3 / (renderParameters.camera.zoom + initialZoom);
     renderParameters.camera.renderScene(this.ctx, { x: this.width, y: this.height }, () => {
-      this.renderAdBoards(renderParameters.stage);
       this.onBeforeEntities();
       this.debugDraw?.(this.ctx);
       this.renderEntities(renderParameters.entities);
@@ -399,7 +267,6 @@ export class RouletteRenderer {
     if (!this._isDirect) {
       this._displayCtx.drawImage(this._sceneCanvas, 0, 0, this._canvas.width, this._canvas.height);
     }
-    this.renderAdOverlay(renderParameters);
   }
 
   private renderEntities(entities: MapEntityState[]) {

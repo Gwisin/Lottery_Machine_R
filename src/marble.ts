@@ -133,12 +133,11 @@ export class Marble {
     const viewPortTop = viewPort.y - viewPortHh;
     const viewPortBottom = viewPort.y + viewPortHh;
     const halfSize = this.size / 2;
-    const isOutsideView = (
+    const isOutsideView =
       this.x + halfSize < viewPortLeft ||
       this.x - halfSize > viewPortRight ||
       this.y + halfSize < viewPortTop ||
-      this.y - halfSize > viewPortBottom
-    );
+      this.y - halfSize > viewPortBottom;
     if (!isMinimap && isOutsideView) {
       return;
     }
@@ -194,14 +193,24 @@ export class Marble {
 
   private _drawName(ctx: CanvasRenderingContext2D, zoom: number) {
     transformGuard(ctx, () => {
-      ctx.font = `12pt sans-serif`;
-      ctx.strokeStyle = 'black';
-      ctx.lineWidth = 2;
-      ctx.fillStyle = this.color;
+      ctx.font = `600 11pt 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif`;
       ctx.shadowBlur = 0;
       ctx.translate(this.x, this.y + 0.25);
       ctx.scale(1 / zoom, 1 / zoom);
-      ctx.strokeText(this.name, 0, 0);
+      const paddingX = 5;
+      const width = ctx.measureText(this.name).width;
+      const height = 17;
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.72)';
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(-paddingX, -3, width + paddingX * 2, height, 5);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-paddingX, -3, width + paddingX * 2, height);
+      }
+      ctx.fillStyle = '#f4f7fc';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
       ctx.fillText(this.name, 0, 0);
     });
   }

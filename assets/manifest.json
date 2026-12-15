@@ -1,7 +1,7 @@
 {
-  "name": "Marble roulette",
-  "short_name": "MR",
-  "id": "lazygyu.marble-roulette",
+  "name": "Lottery Machine",
+  "short_name": "Lottery",
+  "id": "gwisin.lottery-machine",
   "icons": [
     {
       "src": "android-icon-36x36.png",
@@ -40,10 +40,14 @@
       "density": "4.0"
     }
   ],
-  "start_url": "https://lazygyu.github.io/roulette",
+  "start_url": "./",
   "display_override": [
     "fullscreen",
     "minimal-ui"
   ],
-  "display": "standalone"
+  "display": "standalone",
+  "scope": "./",
+  "theme_color": "#070b14",
+  "background_color": "#070b14",
+  "description": "구슬 경주로 당첨자를 뽑는 추첨기"
 }

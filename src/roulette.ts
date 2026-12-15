@@ -11,15 +11,13 @@ import { ParticleManager } from './particleManager';
 import { Box2dPhysics } from './physics-box2d';
 import { ProgressMap } from './progressMap';
 import { RankRenderer } from './rankRenderer';
-import { type AdHit, type RenderResolution, RouletteRenderer } from './rouletteRenderer';
+import { type RenderResolution, RouletteRenderer } from './rouletteRenderer';
 import { SkillEffect } from './skillEffect';
-import type { RoundAd } from './types/Ad.type';
 import type { ColorTheme } from './types/ColorTheme';
 import type { MouseEventHandlerName, MouseEventName } from './types/mouseEvents.type';
 import type { UIObject } from './UIObject';
 import { bound } from './utils/bound.decorator';
 import { parseName, shuffle } from './utils/utils';
-import { VideoRecorder } from './utils/videoRecorder';
 import { drawZoomZones, zoomZoneIntensity } from './zoomZone';
 
 /** 입력 범위를 실제 구슬 수에 맞춰 자른다. 범위를 넘기면 뒤쪽이 잘린다 */
@@ -76,15 +74,14 @@ export class Roulette extends EventTarget {
   private _pendingRemovals: number[] = [];
 
   private _uiObjects: UIObject[] = [];
-
-  private _autoRecording: boolean = false;
-  private _recorder!: VideoRecorder;
+  /** 화면에 붙는 UI(순위표·미니맵·배속 버튼). 설정 화면이 떠 있는 동안에는 숨긴다 */
+  private _chromeVisible = true;
 
   private physics!: IPhysics;
 
   private _isReady: boolean = false;
   protected fastForwarder!: FastForwader;
-  protected _theme: ColorTheme = Themes.dark;
+  protected _theme: ColorTheme = Themes.machine;
 
   get isReady() {
     return this._isReady;
@@ -307,9 +304,6 @@ export class Roulette extends EventTarget {
         detail: { winner: this._result[0].name, winners: this._result.map((m) => m.name) },
       })
     );
-    setTimeout(() => {
-      this._recorder.stop();
-    }, 1000);
   }
 
   private _calcTimeScale(): number {
@@ -358,12 +352,10 @@ export class Roulette extends EventTarget {
       size: { x: this._renderer.width, y: this._renderer.height },
       theme: this._theme,
     };
-    this._renderer.render(renderParams, this._uiObjects);
+    this._renderer.render(renderParams, this._chromeVisible ? this._uiObjects : []);
   }
 
   private async _init() {
-    this._recorder = new VideoRecorder(this._renderer.canvas);
-
     this.physics = new Box2dPhysics();
     await this.physics.init();
 
@@ -385,8 +377,19 @@ export class Roulette extends EventTarget {
     this._loadMap();
   }
 
+  /** 설정 화면용 시점: 구슬을 준비 구역에 세워 두고 맵을 넓게 보여준다 */
+  public showOverview() {
+    this._camera.initializePosition();
+  }
+
+  /** 설정 화면이 떠 있는 동안 캔버스 위 순위표·미니맵을 감춘다 (그림만 남긴다) */
+  public setChromeVisible(visible: boolean) {
+    this._chromeVisible = visible;
+  }
+
   @bound
   private mouseHandler(eventName: MouseEventName, e: MouseEvent) {
+    if (!this._chromeVisible) return;
     const handlerName = `on${eventName}` as MouseEventHandlerName;
 
     const sizeFactor = this._renderer.sizeFactor;
@@ -433,23 +436,13 @@ export class Roulette extends EventTarget {
     });
 
     canvas.addEventListener('click', (e) => {
-      // 광고 오버레이가 팝업 위에 그려지므로 먼저 검사한다
-      const hit = this.adHitAt(e);
-      if (hit) {
-        if (hit.type === 'close') {
-          this.hideAdOverlay();
-        } else {
-          window.open(hit.url, '_blank', 'noopener');
-        }
-        return;
-      }
       if (this.resultCloseHitAt(e)) {
         this._renderer.closeResultPopup();
       }
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      canvas.style.cursor = this.adHitAt(e) || this.resultCloseHitAt(e) ? 'pointer' : '';
+      canvas.style.cursor = this.resultCloseHitAt(e) ? 'pointer' : '';
     });
   }
 
@@ -471,29 +464,12 @@ export class Roulette extends EventTarget {
     this._marbles = [];
   }
 
-  public async startRecording() {
-    if (!this._autoRecording) return;
-    try {
-      await this._recorder.start();
-    } catch (e) {
-      console.error('recording failed to start', e);
-    }
-  }
-
   public start() {
     this._isRunning = true;
     this._winnerRange = clipWinnerRange(options.winnerRange, this._marbles.length);
     this._camera.startFollowingMarbles();
-
-    if (this._autoRecording) {
-      this._recorder.start().then(() => {
-        this.physics.start();
-        this._marbles.forEach((marble) => (marble.isActive = true));
-      });
-    } else {
-      this.physics.start();
-      this._marbles.forEach((marble) => (marble.isActive = true));
-    }
+    this.physics.start();
+    this._marbles.forEach((marble) => (marble.isActive = true));
   }
 
   public setSpeed(value: number) {
@@ -501,27 +477,6 @@ export class Roulette extends EventTarget {
       throw new Error('Speed multiplier must larger than 0');
     }
     this._speed = value;
-  }
-
-  public setAd(ad: RoundAd | null) {
-    this._renderer.setAd(ad);
-  }
-
-  public preloadAdImages(srcs: (string | undefined)[]) {
-    this._renderer.preloadAdImages(srcs);
-  }
-
-  public showAdOverlay(mode: 'preroll' | 'result') {
-    this._renderer.showAdOverlay(mode);
-  }
-
-  public hideAdOverlay() {
-    this._renderer.hideAdOverlay();
-  }
-
-  private adHitAt(e: MouseEvent): AdHit | null {
-    const sizeFactor = this._renderer.sizeFactor;
-    return this._renderer.getAdHitAt(e.offsetX * sizeFactor, e.offsetY * sizeFactor);
   }
 
   private resultCloseHitAt(e: MouseEvent): boolean {
@@ -561,10 +516,6 @@ export class Roulette extends EventTarget {
 
   public getResolution(): RenderResolution {
     return this._renderer.resolution;
-  }
-
-  public setAutoRecording(value: boolean) {
-    this._autoRecording = value;
   }
 
   public setMarbles(names: string[]) {

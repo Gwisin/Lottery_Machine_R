@@ -4,7 +4,7 @@ export const localeChangeEvent = 'roulette:localechange';
 
 type LanguagePreference = TranslatedLanguages | 'auto';
 const preferenceKey = 'mbr_language';
-const defaultLocale: TranslatedLanguages = 'en';
+const defaultLocale: TranslatedLanguages = 'ko';
 const supportedLocales = new Set(Object.keys(Translations));
 const translationKeys = new Set(Object.keys(Translations.en));
 let locale: TranslatedLanguages = defaultLocale;
