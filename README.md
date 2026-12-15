@@ -8,6 +8,12 @@
 - 결과 화면: 당첨자 이름을 화면 가득 띄우고, 같은 이름으로 바로 다시 뽑을 수 있습니다
 - 광고·추적·외부 서버 호출 없음 (글꼴만 jsDelivr에서 받아옵니다)
 
+![첫 화면](docs/preview-setup.png)
+
+휴대폰에서는 이렇게 결과가 나옵니다:
+
+<img src="docs/preview-result.png" alt="당첨 결과 화면" width="320" />
+
 ## 원본과 라이선스
 
 이 프로젝트는 [lazygyu/roulette](https://github.com/lazygyu/roulette) (Marble Roulette) 을 포크해 화면과 이름을 새로 만든 사본입니다.

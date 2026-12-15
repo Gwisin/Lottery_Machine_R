@@ -56,7 +56,7 @@ export type TranslationKey = keyof typeof en;
 export const Translations = {
   en,
   ko: {
-    productName: '로또머신',
+    productName: 'Lottery Machine',
     tagline: '구슬을 떨어뜨려 보세요. 결승선에 먼저 닿는 사람이 당첨입니다.',
     'Marble race draw': '구슬 경주 추첨기',
     'How it works': '이렇게 진행돼요',
